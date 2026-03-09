@@ -14,22 +14,27 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.concurrent.ThreadLocalRandom;
 
 @RestController
 public class MainController {
 
-    private Logger log = LoggerFactory.getLogger(MainController.class);
+    private static final Logger log = LoggerFactory.getLogger(MainController.class);
 
-    ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new ObjectMapper();
 
     @PostMapping(
             value = "/info/postBalances",
             produces = MediaType.APPLICATION_JSON_VALUE,
             consumes = MediaType.APPLICATION_JSON_VALUE
     )
-    public Object postBalances(@RequestBody RequestDTO requestDTO) {
+    public ResponseEntity<?> postBalances(@RequestBody RequestDTO requestDTO) {
 
         try {
+            long delay = ThreadLocalRandom.current().nextLong(1000, 2001);
+            Thread.sleep(delay);
+            log.info("Задержка ответа: {} мс", delay);
+
             String clientId = requestDTO.getClientId();
             char firstDigit = clientId.charAt(0);
             String rqUID = requestDTO.getRqUID();
@@ -38,18 +43,18 @@ public class MainController {
 
             if (firstDigit == '8') {
                 currency = "US";
-                maxLimit = new BigDecimal(2000);
+                maxLimit = new BigDecimal("2000.00");
             } else if (firstDigit == '9') {
                 currency = "EU";
-                maxLimit = new BigDecimal(1000);
+                maxLimit = new BigDecimal("1000.00");
             } else {
                 currency = "RUB";
-                maxLimit = new BigDecimal(10000);
+                maxLimit = new BigDecimal("10000.00");
             }
 
-            BigDecimal balance = BigDecimal.valueOf(
-                    Math.round(Math.random() * maxLimit.doubleValue() * 100.0) / 100.0
-            ).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal balance = BigDecimal
+                    .valueOf(ThreadLocalRandom.current().nextDouble(0, maxLimit.doubleValue()))
+                    .setScale(2, RoundingMode.HALF_UP);
 
             ResponseDTO responseDTO = new ResponseDTO();
             responseDTO.setRqUID(rqUID);
@@ -59,12 +64,15 @@ public class MainController {
             responseDTO.setBalance(balance);
             responseDTO.setMaxLimit(maxLimit);
 
-            log.info("\n ************** RequestDTO **************" + mapper.writerWithDefaultPrettyPrinter().writeValueAsString(requestDTO));
-            log.info("\n ************** ResponseDTO **************" + mapper.writerWithDefaultPrettyPrinter().writeValueAsString(responseDTO));
+            log.info("\n ************** RequestDTO **************\n"
+                    + mapper.writerWithDefaultPrettyPrinter().writeValueAsString(requestDTO));
+            log.info("\n ************** ResponseDTO **************\n"
+                    + mapper.writerWithDefaultPrettyPrinter().writeValueAsString(responseDTO));
 
             return ResponseEntity.ok(responseDTO);
 
         } catch (Exception e) {
+            log.error("Ошибка обработки запроса", e);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         }
     }
